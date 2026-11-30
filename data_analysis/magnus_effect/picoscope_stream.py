@@ -50,9 +50,10 @@ import numpy as np
 # ---------------------------------------------------------------------------
 DRIVER = "auto"            # "auto", "ps2000a" or "ps2000"
 CHANNEL = "A"              # input channel of the coil
-RANGE_MV = 200             # input range +/- mV. The pulse height grows with speed: ~45 mV
-                           # at 1880 rpm (test run), so roughly 110-120 mV at 5000 rpm.
-                           # If "OVER-RANGE" shows up, use the next range (500, ...).
+RANGE_MV = 500             # input range +/- mV. The pulse height grows with speed. Measured
+                           # (runs speed_test, smooth_up_test): ~150 mV at 2100 rpm, ~260 mV
+                           # at 3700 rpm, 345-390 mV at 4900 rpm -> +/-200 mV clips above
+                           # ~2800 rpm. If "OVER-RANGE" shows up, use the next range (1000).
 SAMPLE_INTERVAL_US = 40.0  # 40 us = 25 kS/s (same as the PicoScope 7 test run).
                            # Plenty for pulses of ~1 ms; only go lower for f_rot >> 100 Hz.
 DURATION_S = 30.0          # length of the recording in seconds

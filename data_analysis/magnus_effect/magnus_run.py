@@ -179,6 +179,12 @@ def run_folder(name: str) -> Path:
 def measure_step(step, note, run_dir, scale, args) -> dict | None:
     rec = ps.record(args.driver, ps.SAMPLE_INTERVAL_US * 1e-6, args.range, ps.CHANNEL,
                     args.duration)
+    return evaluate_step(step, note, run_dir, scale, rec)
+
+
+def evaluate_step(step, note, run_dir, scale, rec) -> dict | None:
+    """Save one recording (format of ps.record()) as step_XX.csv + step_XX_scale.csv,
+    analyse it and return the summary row. Also used by magnus_gui.py."""
     v, dt, start = rec["v"], rec["dt"], rec["start"]
     if not len(v):
         print("  ! no samples recorded - step not saved")
