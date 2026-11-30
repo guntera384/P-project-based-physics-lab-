@@ -20,7 +20,7 @@ Extra packages: `pyserial`, plus the Pico SDK and its Python wrappers. See secti
 
 | Folder | Content |
 |---|---|
-| `data/runs/run_<date>_<time>/` | Measurement runs from `magnus_run.py` (`summary.csv`, `scale.csv`, `step_XX.csv`) |
+| `data/runs/<run name>/` (or `run_<date>_<time>/`) | Measurement runs from `magnus_run.py` (`summary.csv`, `scale.csv` = whole run, `step_XX.csv` = coil voltage, `step_XX_scale.csv` = scale values of that step) |
 | `data/rotation/test_run/` | Test run: 64 PicoScope 7 captures of 0.5 s each (lowest motor setting, cylinder still speeding up) |
 | `data/rotation/test_run_glued_SYNTHETIC.csv` | **Synthetic** test file in the recording format: the first 20 captures, joined with fake noise. Use it to test the analysis without hardware. |
 | `data/scale/` | Scale test data |

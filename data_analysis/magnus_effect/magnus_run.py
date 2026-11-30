@@ -3,17 +3,23 @@ Magnus effect measurement run: lift (KERN scale) vs. rotation speed (coil + Pico
 
     python magnus_run.py --duration 30
 
-- The scale is read in the background during the WHOLE run (log: scale.csv).
+- The scale is read in the background during the whole run (scale.csv). The
+  values that fall into a step's recording are also saved with that step
+  (step_XX_scale.csv).
 - For every step you set the motor speed, wait until it is steady and press
   Enter. The PicoScope then records DURATION seconds of coil voltage. Right
   after that the step's rotation speed and mean scale reading are printed.
 - Type q (or Ctrl+C at the prompt) to finish. Ctrl+C DURING a recording only
   ends that recording early; the data so far are kept.
 
-Output folder data/runs/run_<date>_<time>/:
-    scale.csv     every new scale value of the whole run, with PC time
-                  (same columns as kern_scale_reader.py)
-    step_01.csv   coil voltage of step 1 (picoscope_stream.py format), ...
+At the start you are asked for a run name (e.g. 'rough_surface', or use
+--name). Output folder data/runs/<name>/, or data/runs/run_<date>_<time>/
+without a name (an existing <name> gets the date and time appended):
+    scale.csv          every new scale value of the whole run (also between the
+                       steps), with PC time; written live
+    step_01.csv        coil voltage of step 1 (picoscope_stream.py format), ...
+    step_01_scale.csv  every new scale value during the recording of step 1,
+                       with PC time (same columns as kern_scale_reader.py), ...
     summary.csv   one row per step: note, start/end time, rpm, weight
                   (rewritten after every step, so nothing is lost on a crash)
     summary.png   mean scale reading vs. rotation speed
@@ -24,6 +30,7 @@ Requirements: numpy, scipy, matplotlib, pyserial, picosdk
 """
 
 import argparse
+import re
 import threading
 import time
 from datetime import datetime, timedelta
@@ -47,7 +54,7 @@ OUT_DIR = Path(__file__).parent / "data" / "runs"
 
 
 class ScaleLogger(threading.Thread):
-    """Polls the scale like kern_scale_reader.py and logs every NEW value with its PC time."""
+    """Polls the scale like kern_scale_reader.py and keeps every NEW value with its PC time."""
 
     def __init__(self, port: str, path: Path):
         super().__init__(daemon=True)
@@ -56,9 +63,9 @@ class ScaleLogger(threading.Thread):
         self.serial.reset_input_buffer()
         self.reader = ksr.ScaleReader(self.serial)
         self.reader.start()
-        self.file = open(path, "w", encoding="utf-8")
-        self.file.write("timestamp;weight;unit;stable;new\n")
-        self.values = []                        # (datetime, weight)
+        self.file = open(path, "w", encoding="utf-8")       # whole run, written live
+        self.file.write(SCALE_HEADER)
+        self.values = []                        # (datetime, weight, unit, stable)
         self.unit = ""
         self.lock = threading.Lock()
         self.running = True
@@ -75,17 +82,17 @@ class ScaleLogger(threading.Thread):
             if weight is not None and count != last_count:
                 last_count, now = count, datetime.now()
                 with self.lock:
-                    self.values.append((now, weight))
+                    self.values.append((now, weight, unit, stable))
                     self.unit = unit or self.unit
-                self.file.write(f"{now.isoformat(timespec='milliseconds')};{weight};"
-                                f"{unit};{int(stable)};1\n")
+                self.file.write(scale_line(now, weight, unit, stable))
                 self.file.flush()
             next_t += ksr.INTERVAL_S
             time.sleep(max(0.0, next_t - time.monotonic()))
 
-    def between(self, t0: datetime, t1: datetime) -> np.ndarray:
+    def between(self, t0: datetime, t1: datetime) -> list:
+        """All values with t0 <= time <= t1, as (datetime, weight, unit, stable)."""
         with self.lock:
-            return np.array([w for t, w in self.values if t0 <= t <= t1])
+            return [v for v in self.values if t0 <= v[0] <= t1]
 
     def latest(self) -> str:
         with self.lock:
@@ -100,9 +107,23 @@ class ScaleLogger(threading.Thread):
         self.file.close()
 
 
+# Same columns as kern_scale_reader.py (only new values are kept, so 'new' is always 1)
+SCALE_HEADER = "timestamp;weight;unit;stable;new\n"
+
+
+def scale_line(t: datetime, weight, unit, stable) -> str:
+    return f"{t.isoformat(timespec='milliseconds')};{weight};{unit};{int(stable)};1\n"
+
+
+def save_scale_values(path: Path, rows: list):
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(SCALE_HEADER)
+        fh.writelines(scale_line(*row) for row in rows)
+
+
 COLUMNS = ["step", "note", "start", "end", "duration_s", "rpm_mean", "rpm_std", "n_windows",
            "f_rot_Hz", "weight_mean", "weight_std", "n_weights", "unit", "overrange",
-           "stream_file"]
+           "stream_file", "scale_file"]
 
 
 def write_summary(path: Path, steps: list[dict]):
@@ -140,6 +161,21 @@ def plot_summary(steps: list[dict], path: Path, title: str):
     return fig
 
 
+def run_folder(name: str) -> Path:
+    """data/runs/<name>, or run_<date>_<time> without a name.
+
+    Characters that are not allowed in folder names (and spaces) become '_'.
+    If <name> already exists, the date and time are appended, so an earlier
+    run is never overwritten.
+    """
+    stamp = f"{datetime.now():%Y-%m-%d_%H-%M-%S}"
+    safe = re.sub(r"[^\w\-.]+", "_", name.strip()).strip("_.")
+    if not safe:
+        return OUT_DIR / f"run_{stamp}"
+    path = OUT_DIR / safe
+    return OUT_DIR / f"{safe}_{stamp}" if path.exists() else path
+
+
 def measure_step(step, note, run_dir, scale, args) -> dict | None:
     rec = ps.record(args.driver, ps.SAMPLE_INTERVAL_US * 1e-6, args.range, ps.CHANNEL,
                     args.duration)
@@ -153,7 +189,11 @@ def measure_step(step, note, run_dir, scale, args) -> dict | None:
 
     rows = rf.analyse(rf.load(stream_file, rf.WINDOW_S))
     rpm = np.array([r["rpm"] for r in rows if np.isfinite(r["rpm"])])
-    weights = scale.between(start, end) if scale else np.array([])
+    scale_rows = scale.between(start, end) if scale else []
+    weights = np.array([w for _, w, _, _ in scale_rows])
+    scale_file = run_dir / f"step_{step:02d}_scale.csv"
+    if scale:
+        save_scale_values(scale_file, scale_rows)
     return {
         "step": step, "note": note,
         "start": start.isoformat(timespec="milliseconds"),
@@ -169,11 +209,14 @@ def measure_step(step, note, run_dir, scale, args) -> dict | None:
         "unit": scale.unit if scale else "",
         "overrange": rec["meta"]["overrange"],
         "stream_file": stream_file.name,
+        "scale_file": scale_file.name if scale else "",
     }
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(description="Magnus effect run: lift vs. rotation speed.")
+    p.add_argument("--name", help="run name, e.g. 'rough_surface' (asked at the start if not "
+                                  "given; empty = date and time)")
     p.add_argument("--duration", type=float, default=DURATION_S, help="seconds per step")
     p.add_argument("--scale-port", default=SCALE_PORT, help="COM port of the KERN scale")
     p.add_argument("--no-scale", action="store_true", help="run without the scale (rpm only)")
@@ -183,14 +226,21 @@ def main(argv=None):
     p.add_argument("--no-show", action="store_true", help="do not open the plot at the end")
     args = p.parse_args(argv)
 
-    run_dir = OUT_DIR / f"run_{datetime.now():%Y-%m-%d_%H-%M-%S}"
-    run_dir.mkdir(parents=True, exist_ok=True)
+    name = args.name
+    if name is None:
+        try:
+            name = input("Run name (e.g. 'rough_surface'), Enter = use date and time: ")
+        except (KeyboardInterrupt, EOFError):
+            print("\nCancelled.")
+            return
+    run_dir = run_folder(name)
+    run_dir.mkdir(parents=True)
     scale = None
     if not args.no_scale:
         scale = ScaleLogger(args.scale_port, run_dir / "scale.csv")
         scale.start()
     print(f"Run folder: {run_dir.resolve()}")
-    print(f"Scale: {'logging continuously' if scale else 'NOT used'}.  "
+    print(f"Scale: {'whole run -> scale.csv, each step -> step_XX_scale.csv' if scale else 'NOT used'}.  "
           f"Recording time per step: {args.duration:.0f} s.")
 
     steps, step = [], 1

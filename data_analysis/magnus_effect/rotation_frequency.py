@@ -10,7 +10,8 @@ shows a short pulse. In every analysis window:
    THRESHOLD x (typical pulse height = 99th percentile, so one spike cannot
    shift the threshold). Peaks closer together than the pulse spacing at
    RPM_MAX belong to the same pulse. If the typical pulse height is not at
-   least MIN_PULSE_TO_NOISE x the noise level, there are no pulses (motor off).
+   least MIN_PULSE_TO_NOISE x the noise level (the quiet parts between the
+   pulses), there are no pulses (motor off).
 2. Time of a pass = centre of its pulse (centre of mass of the part of |U|
    above 20 % of the pulse height).
 3. Count the revolutions between the first and the last pass of the same
@@ -72,8 +73,9 @@ RPM_MAX = 5000       # fastest motor setting. Sets the minimum spacing between
                      # two pulses; for rotation below ~1500 rpm (two magnets)
                      # lower it, otherwise both halves of one pulse may be counted.
 THRESHOLD = 0.5      # a pulse must reach this fraction of the typical pulse height
-MIN_PULSE_TO_NOISE = 5   # typical pulse height must be >= 5x the noise level, otherwise
-                         # the window counts as "no rotation" (test run: 39x, noise only: 1.7x)
+MIN_PULSE_TO_NOISE = 15  # typical pulse height must be >= 15x the noise level (quiet
+                         # parts between pulses), otherwise the window counts as "no
+                         # rotation". Measured: real recordings 35-87x, noise only <= 6.5x.
 WINDOW_S = 0.5       # s, window length for long recordings
 CHANNEL = "A"        # oscilloscope channel in PicoScope CSV exports
 # ---------------------------------------------------------------------------
@@ -146,7 +148,13 @@ def find_passes(t, v):
     a = np.abs(v - np.median(v))
     env = uniform_filter1d(a, max(1, int(round(1e-3 / dt))))     # 1 ms smoothing
     # 99th percentile instead of the maximum: one spike cannot raise the threshold
-    pulse_height, noise_level = np.percentile(env, 99), np.median(env)
+    pulse_height = np.percentile(env, 99)
+    # Noise level = the quiet stretches between the pulses (10th percentile).
+    # At least one ADC voltage step: with a coarse input range the quiet parts
+    # can be exactly 0, which would make any noise look like pulses.
+    levels = np.unique(np.round(v, 6))
+    adc_step = np.median(np.diff(levels)) if len(levels) > 1 else np.inf
+    noise_level = max(np.percentile(env, 10), adc_step)
     if pulse_height < MIN_PULSE_TO_NOISE * noise_level:
         return np.array([])                                       # only noise: motor off
     peaks, _ = find_peaks(env, height=THRESHOLD * pulse_height,

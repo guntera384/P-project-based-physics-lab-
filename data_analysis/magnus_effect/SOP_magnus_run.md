@@ -74,6 +74,8 @@ Start the run (replace `COM6` with the port from step 3):
 python magnus_run.py --duration 30 --scale-port COM6
 ```
 
+First, the script asks for a **run name**. Name the run after what you vary between runs, e.g. `rough_surface` or `smooth_d40mm`. Press Enter without a name to use the date and time instead. You can also give the name directly: `--name rough_surface`.
+
 The scale is now logged in the background for the whole run. For every step:
 
 1. Set the air channel and the motor to the next setting.
@@ -101,16 +103,17 @@ Steps with the motor off show `no rotation detected`. That is correct. They are 
 
 ## 6. Output
 
-Each run gets its own folder `data\runs\run_<date>_<time>\`:
+Each run gets its own folder `data\runs\<run name>\`, or `data\runs\run_<date>_<time>\` without a name. If a folder with that name already exists, the date and time are appended to the new one, so no run is ever overwritten. Spaces and characters that are not allowed in folder names become `_`.
 
 | File | Content |
 |---|---|
 | `summary.csv` | One row per step: note, start/end time, mean rpm (± std), mean scale reading (± std), number of scale values. Rewritten after every step, so nothing is lost if the PC crashes. |
 | `summary.png` | Scale reading vs. rotation speed |
-| `scale.csv` | Every new scale value of the whole run with its PC time (also between the steps) |
+| `scale.csv` | Every new scale value of the whole run with its PC time, also between the steps (e.g. to check drift). Written live during the run. |
 | `step_01.csv`, … | Coil voltage of each step. Re-analyse one with `python rotation_frequency.py <run folder>\step_03.csv` |
+| `step_01_scale.csv`, … | Every new scale value during the recording of that step, with its PC time. These are exactly the values behind the step's mean in `summary.csv`, so you can re-evaluate them by hand (e.g. drop the first seconds, or keep only `stable = 1`). |
 
-All CSV files use `;`, except the `step_XX.csv` files (`,`). The PicoScope and the scale use the **same PC clock**, so all timestamps match.
+All CSV files use `;`, except the `step_XX.csv` voltage files (`,`). The PicoScope and the scale use the **same PC clock**, so all timestamps match.
 
 ## 7. How the rotation speed is calculated (rough overview)
 
