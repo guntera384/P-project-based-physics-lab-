@@ -56,7 +56,7 @@ Check that:
 
 - the first line says `Recording with ps2000a` or `Recording with ps2000`. The script finds the right driver for your scope by itself.
 - every second a line with roughly the expected speed appears (lowest motor setting ≈ 1900 rpm).
-- **no** `OVER-RANGE` warning appears. If one does, add `--range 500` here and in the run.
+- **no** `OVER-RANGE` warning appears. If one does, add `--range 1000` here and in the run.
 
 Then check the recording it saved (function checks go to `data\checks\`, which is not committed to git):
 
@@ -136,7 +136,7 @@ Both cases are reported as a `note`. The orientation of the magnets does not mat
 ## 8. Limits
 
 - Works for **about 1500–5000 rpm** with two magnets. For slower rotation, lower `RPM_MAX` in `rotation_frequency.py`.
-- Input range ±200 mV (default). The pulses grow with speed (≈ 45 mV at 1900 rpm, roughly 110–120 mV expected at 5000 rpm).
+- Input range ±500 mV (default). The pulses grow with speed: measured ≈ 150 mV at 2100 rpm, 260 mV at 3700 rpm and 345–390 mV at 4900 rpm (runs `speed_test`, `smooth_up_test`). ±200 mV would clip above ≈ 2800 rpm.
 - Do **not** use PicoScope 7 exports of many short captures for long windows. They have gaps of 6–23 ms between captures. If you have such exports, analyse the folder, which treats every capture on its own: `python rotation_frequency.py <folder>`.
 
 ## 9. Troubleshooting
@@ -146,7 +146,7 @@ Both cases are reported as a `note`. The orientation of the magnets does not mat
 | `Could not open a PicoScope` | Close PicoScope 7. Check the USB cable. If you installed the PicoSDK recently, restart VS Code completely. |
 | `The 'picosdk' Python package is missing` | Wrong Python: activate the `.venv`, or install as in section 2. |
 | `Errno 22` / `can't open file '"c:\...'` | You used the ▶ button. Type the command in the terminal instead. |
-| `OVER-RANGE` | Use the next input range: `--range 500`. |
+| `OVER-RANGE` | Use the next input range: `--range 1000`. |
 | `no rotation detected` although the motor runs | Coil too far from the cylinder, or coil not on channel A. Check with `picoscope_stream.py --duration 10`. |
 | Speed is about half or double the expected value | Check that there are really 2 magnets (`N_MAGNETS`), and that the speed is above 1500 rpm (see section 8). |
 | `pulse(s) missed, counted anyway` | Harmless when it happens only now and then. If it happens in many windows, the signal is too weak: move the coil closer. |
