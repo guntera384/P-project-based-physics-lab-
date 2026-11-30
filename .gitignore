@@ -1,3 +1,7 @@
 **/__pycache__
 
 **/.ipynb_checkpoints/
+
+*.egg-info/
+# function-check recordings of picoscope_stream.py (measurement runs in data/runs ARE committed)
+data_analysis/magnus_effect/data/checks/
