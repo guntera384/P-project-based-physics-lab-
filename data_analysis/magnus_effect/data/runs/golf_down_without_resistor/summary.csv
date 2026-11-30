@@ -1,0 +1,5 @@
+step;note;start;end;duration_s;rpm_mean;rpm_std;n_windows;f_rot_Hz;weight_mean;weight_std;n_weights;unit;overrange;stream_file;scale_file
+1;air on, motor 0;2026-11-30T16:18:38.764;2026-11-30T16:19:08.764;30.0000;nan;nan;0;nan;0.3720;0.1741;100;g;0;step_01.csv;step_01_scale.csv
+2;air on, motor 1;2026-11-30T16:21:02.134;2026-11-30T16:21:32.134;30.0000;2872.4243;3.4702;60;47.8737;30.0465;0.3381;101;g;0;step_02.csv;step_02_scale.csv
+3;air on, motor 2;2026-11-30T16:23:16.265;2026-11-30T16:23:46.265;30.0000;3132.9384;20.0077;60;52.2156;33.9574;0.5585;101;g;0;step_03.csv;step_03_scale.csv
+4;air on, motor 3;2026-11-30T16:26:48.449;2026-11-30T16:27:18.449;30.0000;3419.2831;6.4617;60;56.9881;38.4050;0.5680;101;g;0;step_04.csv;step_04_scale.csv
