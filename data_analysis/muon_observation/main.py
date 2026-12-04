@@ -128,7 +128,7 @@ COUNTS = []
 DURATIONS = []
 SINGLES = []
 MAX_RUN_CONSIDERED = 12
-THETA_LIMIT = 60
+THETA_LIMIT = 90
 
 for i, theta in enumerate(RUN_ANGLES_DEG[:MAX_RUN_CONSIDERED]):
     if (
@@ -239,6 +239,7 @@ for i, theta in enumerate(RUN_ANGLES_DEG[:MAX_RUN_CONSIDERED]):
     FFDEVS.append(np.sqrt(counts) / duration)
 
 
+print(FFRATES, FF, FFDEVS)
 plt.errorbar(FF, FFRATES, FFDEVS, fmt=" x")
 plt.xlabel("Angle (degrees)")
 plt.ylabel("Rate (counts per millisecond)")
